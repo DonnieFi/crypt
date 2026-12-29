@@ -21,6 +21,11 @@ bin="$HOME/.local/bin/inbox"
 if [[ ( -e "$bin" || -L "$bin" ) && "$(readlink "$bin" || true)" != "$root/Inbox.AppImage" ]]; then
   echo "An existing $bin belongs to another install." >&2; exit 1
 fi
+ensure_launcher() {
+  [[ "$(readlink "$bin" || true)" == "$root/Inbox.AppImage" ]] && return 0
+  mkdir -p "${bin%/*}"
+  ln -sT "$root/Inbox.AppImage" "$bin"
+}
 work=$(mktemp -d "$root/.install.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
 if [[ -e "$root/Inbox.AppImage" && ! -f "$root/install.json" ]]; then echo "Existing unowned install at $root" >&2; exit 1; fi
@@ -56,6 +61,7 @@ if [[ -e "$root/Inbox.AppImage" || -L "$root/Inbox.AppImage" ]]; then
   fi
   current=${BASH_REMATCH[2]}
   if (( build <= current )); then
+    ensure_launcher
     echo "Keeping installed build $current; signed $channel build $build is not newer."
     exit 0
   fi
@@ -65,6 +71,5 @@ chmod 755 "$work/Inbox.AppImage"
 jq -n --arg c "$channel" --arg r "$root" '{app:"crypt",artifact:"desktop",channel:$c,method:"direct",root:$r}' > "$work/install.json"
 mv -fT "$work/install.json" "$root/install.json"
 mv -fT "$work/Inbox.AppImage" "$root/Inbox.AppImage"
-mkdir -p "$HOME/.local/bin"
-ln -s "$root/Inbox.AppImage" "$HOME/.local/bin/inbox" 2>/dev/null || [[ "$(readlink "$HOME/.local/bin/inbox")" == "$root/Inbox.AppImage" ]]
+ensure_launcher
 printf 'Installed %s\n' "$root/Inbox.AppImage"
